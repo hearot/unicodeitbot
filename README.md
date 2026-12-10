@@ -1,8 +1,16 @@
-# [unicodeitbot](https://t.me/unicodeitbot)
+<div align="center">
 
-[![CI](https://github.com/hearot/unicodeitbot/actions/workflows/ci.yml/badge.svg)](https://github.com/hearot/unicodeitbot/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE) [![Developer: @hearot](https://img.shields.io/badge/Developer-%20@hearot-red.svg)](https://t.me/hearot)
+<a href="https://t.me/unicodeitbot"><img src="./assets/logo.svg" alt="" width="128" height="128"></a>
 
-A Telegram bot that converts LaTeX tags to Unicode.
+<h1>unicodeitbot</h1>
+
+**A Telegram bot that converts LaTeX tags to Unicode.**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/hearot/unicodeitbot/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/hearot/unicodeitbot/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-0062e0?style=flat-square)](./LICENSE)
+
+[**Try it on Telegram**](https://t.me/unicodeitbot) · [Usage](#-usage) · [Self-hosting](#-self-hosting) · [Development](#%EF%B8%8F-development)
+
+</div>
 
 > [!IMPORTANT]
 > This bot uses [**hearot/unicodeit**](https://github.com/hearot/unicodeit), an updated fork of [svenkreiss/unicodeit](https://github.com/svenkreiss/unicodeit). It does **not** use the [`unicodeit` package on PyPI](https://pypi.org/project/unicodeit/), which is the original project and is out of date. The installation methods below already pick the right one: do not run `pip install unicodeit`.
