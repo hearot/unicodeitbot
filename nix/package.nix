@@ -10,7 +10,7 @@ let
   # The fork at github.com/hearot/unicodeit, at the commit set in pyproject.toml.
   unicodeit = python3Packages.buildPythonPackage {
     pname = "unicodeit";
-    version = "0.8.2";
+    version = "0.9.0";
     pyproject = true;
 
     src = fetchzip {
@@ -18,7 +18,7 @@ let
         lib.findFirst (lib.hasPrefix "unicodeit @ ") (throw "unicodeit is not a dependency")
           project.dependencies
       );
-      hash = "sha256-sG9SWYjektadKivwFW1Mhap/FWlwffSypn1LDXSuRyE=";
+      hash = "sha256-tsQaSLnefTGAC0U1Rk5oM+xvI/SQuOJxe9FjuYEh39o=";
     };
 
     build-system = [ python3Packages.hatchling ];

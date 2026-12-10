@@ -23,7 +23,7 @@
 | `\mathbb{Hello}` | ℍ𝕖𝕝𝕝𝕠 |
 | `\ce{2H2 + O2 -> 2H2O}` | 2H₂ + O₂ → 2H₂O |
 
-Anything without a Unicode equivalent stays as it is. See [unicodeit](https://github.com/hearot/unicodeit#examples) for more examples.
+Anything without a Unicode equivalent stays as it is. See [unicodeit](https://github.com/hearot/unicodeit#-examples) for more examples.
 
 ## ✨ Usage
 
