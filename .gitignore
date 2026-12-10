@@ -127,3 +127,11 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Nix
+result
+result-*
+.direnv/
+
+# Ruff
+.ruff_cache/

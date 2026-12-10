@@ -1,118 +1,214 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-
 # This file is a part of unicodeitbot
 #
 # Copyright (c) 2020 Hearot
-#
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-#
-# The above copyright notice and this permission notice
-# shall be included in all
-# copies or substantial portions of the Software.
-#
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-# SOFTWARE.
+# SPDX-License-Identifier: MIT
 
-"""
-unicodeitbot - Converts LaTeX tags
-to unicode using an inline Telegram
-bot jointly with unicodeit.
-"""
+"""Convert LaTeX tags to Unicode through a Telegram bot, using unicodeit."""
 
 import argparse
 import logging
+import os
+import signal
+from pathlib import Path
 
-import ujson as json
-from telegram import (InlineKeyboardButton, InlineKeyboardMarkup,
-                      InlineQueryResultArticle, InputTextMessageContent,
-                      ParseMode, Update)
-from telegram.ext import (CommandHandler, Filters, InlineQueryHandler,
-                          MessageHandler, Updater)
+from telegram import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InlineQueryResultArticle,
+    InlineQueryResultsButton,
+    InputTextMessageContent,
+    LinkPreviewOptions,
+    Update,
+)
+from telegram.constants import MessageLimit
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes,
+    InlineQueryHandler,
+    MessageHandler,
+    filters,
+)
 from unicodeit import replace
 
-EXAMPLE = "\\forall z \\in \\mathbb{C}, \\exists -z s.t. z + (-z) = 0"
+EXAMPLE = r"\forall z \in \mathbb{C}, \exists -z s.t. z + (-z) = 0"
 GITHUB_REPOSITORY = "https://github.com/hearot/unicodeitbot"
+CONVERSION_TIMEOUT = 0.25  # in seconds
 
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
+START_TEXT = (
+    "⌨️ Translate LaTeX to Unicode by texting this bot or using it in inline mode. "
+    f'See the source code on <a href="{GITHUB_REPOSITORY}">GitHub</a>.'
+)
+TOO_COMPLEX_TEXT = "⚠️ This is too long or too complex to be converted."
+START_KEYBOARD = InlineKeyboardMarkup.from_button(
+    InlineKeyboardButton(
+        "⌨️ Try it in inline mode!", switch_inline_query_current_chat=EXAMPLE
+    )
+)
+EMPTY_QUERY_BUTTON = InlineQueryResultsButton(
+    r"Type some LaTeX, e.g. \alpha", start_parameter="inline"
 )
 
-logger = logging.getLogger(__name__)
-
-keyboard = InlineKeyboardMarkup(
-    [
-        [
-            InlineKeyboardButton(
-                "⌨️ Try it in inline mode!", switch_inline_query_current_chat=EXAMPLE
-            )
-        ]
-    ]
-)
+logger = logging.getLogger("unicodeitbot")
 
 
-def inline_query(update: Update, _):
-    """Translate LaTeX to unicode, then send it using the inline mode."""
-    result = replace(update.inline_query.query).strip()
+def convert(text: str) -> str | None:
+    """Translate LaTeX to Unicode, or return None if it is too long or too complex.
+
+    Nested commands may take forever, which would prevent the bot from answering
+    anyone else, or make the text so long that it does not fit in a message.
+    """
+
+    def on_timeout(*_: object) -> None:
+        raise TimeoutError
+
+    has_timer = hasattr(signal, "setitimer")  # It is not available on Windows.
+
+    try:
+        try:
+            if has_timer:
+                signal.signal(signal.SIGALRM, on_timeout)
+                signal.setitimer(signal.ITIMER_REAL, CONVERSION_TIMEOUT)
+            result = replace(text).strip()
+        finally:
+            if has_timer:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+    except (RecursionError, TimeoutError):
+        logger.warning("A text of %d characters was too complex.", len(text))
+        return None
+
+    return result if len(result) <= MessageLimit.MAX_TEXT_LENGTH else None
+
+
+async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    """Explain how to use the bot."""
+    await update.message.reply_html(
+        START_TEXT,
+        reply_markup=START_KEYBOARD,
+        link_preview_options=LinkPreviewOptions(is_disabled=True),
+    )
+
+
+async def message(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    """Translate LaTeX to Unicode, then send it as a message."""
+    result = convert(update.message.text)
+
+    if result is None:
+        await update.message.reply_text(TOO_COMPLEX_TEXT)
+    elif result:
+        await update.message.reply_text(result)
+
+
+async def inline_query(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    """Translate LaTeX to Unicode, then send it using the inline mode."""
+    query = update.inline_query.query
+    result = convert(query)
 
     if not result:
+        await update.inline_query.answer([], button=EMPTY_QUERY_BUTTON)
         return
 
-    update.inline_query.answer(
+    await update.inline_query.answer(
         [
             InlineQueryResultArticle(
                 id="result",
-                title=result[:15] + "..." if len(result) > 15 else result,
+                title=result,
+                description=query,
                 input_message_content=InputTextMessageContent(result),
             )
         ]
     )
 
 
-def message(update: Update, _):
-    """Translate LaTeX to unicode, then send it as a message."""
-    update.message.reply_text(replace(update.message.text))
-
-
-def start(update: Update, _):
-    """Send a message when the command /start is issued."""
-    update.message.reply_text(
-        (
-            "⌨️ Translate LaTeX to unicode by texting this "
-            + "bot or using it in inline mode. See the source "
-            + f'code on <a href="{GITHUB_REPOSITORY}">GitHub</a>.'
-        ),
-        parse_mode="HTML",
-        reply_markup=keyboard,
+def add_handlers(application: Application) -> None:
+    """Register the handlers of the bot."""
+    application.add_handler(
+        CommandHandler(
+            ["start", "help"],
+            start,
+            filters=filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE,
+        )
+    )
+    application.add_handler(InlineQueryHandler(inline_query))
+    application.add_handler(
+        MessageHandler(
+            filters.TEXT
+            & filters.ChatType.PRIVATE
+            & filters.UpdateType.MESSAGE
+            & ~filters.COMMAND
+            # Do not translate again what has been sent using the inline mode.
+            & ~filters.VIA_BOT,
+            message,
+        )
     )
 
 
-def main():
+async def post_init(application: Application) -> None:
+    """Set the commands of the bot and check whether it is set up properly."""
+    await application.bot.set_my_commands([("start", "How to use this bot")])
+
+    if not application.bot.supports_inline_queries:
+        logger.warning(
+            "Inline mode is disabled: enable it by sending /setinline to @BotFather."
+        )
+
+    logger.info("Running as @%s.", application.bot.username)
+
+
+def parse_token() -> str:
+    """Get the bot token from the command line or the environment."""
+    parser = argparse.ArgumentParser(
+        prog="unicodeitbot",
+        description=__doc__,
+        epilog="If no option is given, the token is taken from the BOT_TOKEN "
+        "environment variable or read from the file BOT_TOKEN_FILE points to.",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("-t", "--token", help="the Telegram bot token")
+    group.add_argument(
+        "-f", "--token-file", help="a file containing the Telegram bot token"
+    )
+    args = parser.parse_args()
+
+    token, token_file = args.token, args.token_file
+
+    if not token and not token_file:
+        token = os.environ.get("BOT_TOKEN")
+        token_file = os.environ.get("BOT_TOKEN_FILE")
+
+    if not token and token_file:
+        try:
+            token = Path(token_file).read_text(encoding="utf-8").strip()
+        except OSError as error:
+            parser.error(f"cannot read the token file: {error}")
+
+    if not token:
+        parser.error("no bot token given: use --token, --token-file or BOT_TOKEN")
+
+    return token
+
+
+def main() -> None:
     """Start the bot."""
-    parser = argparse.ArgumentParser(description=__doc__.rstrip())
-    parser.add_argument(
-        "-t", "--token", help="The Telegram bot token", required=True, type=str
+    logging.basicConfig(
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        level=logging.INFO,
     )
-    parsed_arguments = parser.parse_args()
+    # httpx logs the URL of each request, which contains the bot token.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
-    logger.info(__doc__.rstrip())
-
-    updater = Updater(parsed_arguments.token, use_context=True)
-    updater.dispatcher.add_handler(CommandHandler("start", start))
-    updater.dispatcher.add_handler(InlineQueryHandler(inline_query))
-    updater.dispatcher.add_handler(MessageHandler(Filters.private, message))
-    updater.start_polling()
-    updater.idle()
+    application = (
+        Application.builder()
+        .token(parse_token())
+        .concurrent_updates(True)
+        .post_init(post_init)
+        .build()
+    )
+    add_handlers(application)
+    application.run_polling(
+        allowed_updates=[Update.MESSAGE, Update.INLINE_QUERY],
+        bootstrap_retries=-1,  # Wait for the network to be available.
+    )
 
 
 if __name__ == "__main__":

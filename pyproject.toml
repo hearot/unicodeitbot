@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unicodeitbot"
+version = "1.0.0"
+description = "Convert LaTeX tags to Unicode through a Telegram bot, using unicodeit"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "python-telegram-bot>=22,<23",
+    # The package on PyPI is the original project, which is out of date.
+    "unicodeit @ https://github.com/hearot/unicodeit/archive/5b0374ec04cbb210e1ea463e9c69d7ec3bbbad76.tar.gz",
+]
+
+[project.scripts]
+unicodeitbot = "bot:main"
+
+[project.urls]
+Repository = "https://github.com/hearot/unicodeitbot"
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "ruff>=0.17",
+]
+
+[tool.setuptools]
+py-modules = ["bot"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "UP"]
