@@ -9,6 +9,7 @@ import argparse
 import logging
 import os
 import signal
+import sys
 from pathlib import Path
 
 from telegram import (
@@ -21,6 +22,7 @@ from telegram import (
     Update,
 )
 from telegram.constants import MessageLimit
+from telegram.error import InvalidToken
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -50,6 +52,17 @@ EMPTY_QUERY_BUTTON = InlineQueryResultsButton(
 )
 
 logger = logging.getLogger("unicodeitbot")
+
+
+class RedactingFormatter(logging.Formatter):
+    """Hide the bot token, which may be in URLs and in the messages of exceptions."""
+
+    def __init__(self, fmt: str, token: str) -> None:
+        super().__init__(fmt)
+        self.token = token
+
+    def format(self, record: logging.LogRecord) -> str:
+        return super().format(record).replace(self.token, "<token>")
 
 
 def convert(text: str) -> str | None:
@@ -190,25 +203,35 @@ def parse_token() -> str:
 
 def main() -> None:
     """Start the bot."""
-    logging.basicConfig(
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        level=logging.INFO,
+    token = parse_token()
+
+    handler = logging.StreamHandler()
+    handler.setFormatter(
+        RedactingFormatter(
+            "%(asctime)s - %(name)s - %(levelname)s - %(message)s", token
+        )
     )
-    # httpx logs the URL of each request, which contains the bot token.
+    logging.basicConfig(handlers=[handler], level=logging.INFO)
+    # httpx logs each request.
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     application = (
         Application.builder()
-        .token(parse_token())
+        .token(token)
         .concurrent_updates(True)
         .post_init(post_init)
         .build()
     )
     add_handlers(application)
-    application.run_polling(
-        allowed_updates=[Update.MESSAGE, Update.INLINE_QUERY],
-        bootstrap_retries=-1,  # Wait for the network to be available.
-    )
+
+    try:
+        application.run_polling(
+            allowed_updates=[Update.MESSAGE, Update.INLINE_QUERY],
+            bootstrap_retries=-1,  # Wait for the network to be available.
+        )
+    except InvalidToken:
+        # Its traceback, which contains the token, would be printed otherwise.
+        sys.exit("The bot token was rejected by Telegram.")
 
 
 if __name__ == "__main__":

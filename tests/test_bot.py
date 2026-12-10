@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+import logging
 import signal
 import time
 
 import pytest
 from telegram import Update
+from telegram.error import InvalidToken
 from telegram.ext import Application
 from telegram.request import BaseRequest
 
@@ -246,3 +248,29 @@ def test_token(argv, env, expected, monkeypatch, tmp_path):
             bot.parse_token()
     else:
         assert bot.parse_token() == expected
+
+
+def test_token_is_redacted_in_logs():
+    try:
+        raise InvalidToken("The token `1:SECRET` was rejected by the server.")
+    except InvalidToken as error:
+        info = (type(error), error, error.__traceback__)
+
+    record = logging.LogRecord(
+        "name", logging.ERROR, "path", 1, "url: %s", ("/bot1:SECRET/getMe",), info
+    )
+    output = bot.RedactingFormatter("%(message)s", "1:SECRET").format(record)
+    assert "url: /bot<token>/getMe" in output
+    assert "The token `<token>` was rejected" in output
+    assert "SECRET" not in output
+
+
+def test_rejected_token(monkeypatch):
+    def run_polling(*_, **__):
+        raise InvalidToken("The token `1:SECRET` was rejected by the server.")
+
+    monkeypatch.setattr("sys.argv", ["bot", "-t", "1:SECRET"])
+    monkeypatch.setattr(bot.Application, "run_polling", run_polling)
+
+    with pytest.raises(SystemExit, match="^The bot token was rejected by Telegram.$"):
+        bot.main()
