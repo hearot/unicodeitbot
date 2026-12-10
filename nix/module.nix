@@ -28,6 +28,31 @@ in
         it may be readable by root only, and must not be in the Nix store.
       '';
     };
+
+    modes = lib.mkOption {
+      type = lib.types.enum [
+        "both"
+        "full"
+        "pure"
+      ];
+      default = "both";
+      description = ''
+        Whether texts can be converted with shortcuts like `\RR` (`full`), without
+        them (`pure`), or both ways. A way that is not enabled has no command and no inline result.
+      '';
+    };
+
+    defaultMode = lib.mkOption {
+      type = lib.types.enum [
+        "full"
+        "pure"
+      ];
+      default = "full";
+      description = ''
+        How messages without a command are converted, if both ways are enabled.
+        It is also the first of the inline results.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -37,7 +62,11 @@ in
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
 
-      environment.BOT_TOKEN_FILE = "%d/token";
+      environment = {
+        BOT_TOKEN_FILE = "%d/token";
+        BOT_MODES = cfg.modes;
+        BOT_DEFAULT_MODE = cfg.defaultMode;
+      };
 
       serviceConfig = {
         ExecStart = lib.getExe cfg.package;

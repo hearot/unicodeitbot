@@ -12,6 +12,8 @@ ENV PATH="/venv/bin:$PATH" \
 
 COPY --from=build /venv /venv
 COPY bot.py /app/
+COPY assets/logo.jpg /app/assets/
 
+WORKDIR /app
 USER nobody
-ENTRYPOINT ["python", "/app/bot.py"]
+ENTRYPOINT ["python", "bot.py"]

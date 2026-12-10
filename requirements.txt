@@ -38,6 +38,6 @@ typing-extensions==4.16.0 ; python_full_version < '3.15' \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
     # via anyio
-unicodeit @ https://github.com/hearot/unicodeit/archive/dd5a82193e4009993077dd5fd95f66556b8b33c1.tar.gz \
-    --hash=sha256:fc75e7ce2fc82e7adc9794c89dd62da222bb58705713368eb32e1e5f24b1131d
+unicodeit @ https://github.com/hearot/unicodeit/archive/c54f989214ab4017411a9e3a622106aaac46867f.tar.gz \
+    --hash=sha256:bb0c261a6b2a102d3e430c5a6d0c0fbc1f286e5067f551ae97e97b8a2667405c
     # via unicodeitbot (pyproject.toml)

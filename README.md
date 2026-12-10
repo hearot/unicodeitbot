@@ -27,17 +27,21 @@ Anything without a Unicode equivalent stays as it is. See [unicodeit](https://gi
 
 ## ✨ Usage
 
-- **Inline mode**: type `@unicodeitbot \alpha` in any chat, then tap the result to send it.
+- **Inline mode**: type `@unicodeitbot \alpha` in any chat, then tap the result to send it. If the text contains shortcuts, there are two results: the first is converted with them, the second without.
 - **Private chat**: send some LaTeX to [@unicodeitbot](https://t.me/unicodeitbot), and it replies with the conversion.
+
+Shortcuts are commands that are not standard LaTeX, such as `\RR` and `\abs{x}`: see [all of them](https://github.com/hearot/unicodeit/blob/main/docs/shortcuts.md). In the private chat, they are converted unless you ask otherwise:
+
+| Command | You type | You get |
+| --- | --- | --- |
+| `/full` | `/full \alpha \in \RR` | α ∈ ℝ |
+| `/pure` | `/pure \alpha \in \RR` | α ∈ \RR |
 
 ## 🚀 Self-hosting
 
-First, create your bot by talking to [@BotFather](https://t.me/BotFather):
+First, create your bot by sending `/newbot` to [@BotFather](https://t.me/BotFather) and following the instructions to get a **token**.
 
-1. Send `/newbot` and follow the instructions to get a **token**.
-2. Send `/setinline` to enable the inline mode.
-
-Then run it in one of the following ways. The bot uses long polling, so it needs no domain and no open ports.
+Then run it in one of the following ways, and [set it up](#setting-up-the-bot-on-telegram) to enable the inline mode. The bot uses long polling, so it needs no domain and no open ports.
 
 Run **one instance per token**: Telegram rejects concurrent polling.
 
@@ -109,14 +113,39 @@ python bot.py --token "your token"
 
 ## ⚙️ Configuration
 
-The token is the only setting. These are the ways to set it, by priority:
+The token is the only required setting. If it is set in more than one way, the first one counts.
 
-| Option | Environment variable | Value |
-| --- | --- | --- |
-| `-t`, `--token` | `BOT_TOKEN` | The token itself |
-| `-f`, `--token-file` | `BOT_TOKEN_FILE` | A file containing the token |
+| Option | Environment variable | NixOS option | Value |
+| --- | --- | --- | --- |
+| `-t`, `--token` | `BOT_TOKEN` | | The token itself |
+| `-f`, `--token-file` | `BOT_TOKEN_FILE` | `tokenFile` | A file containing the token |
+| `--modes` | `BOT_MODES` | `modes` | Whether the bot converts with shortcuts (`full`), without them (`pure`) or lets users choose (`both`, the default) |
+| `--default-mode` | `BOT_DEFAULT_MODE` | `defaultMode` | If users can choose, how messages without a command are converted, which is also the first inline result: `full` (the default) or `pure` |
+| `--bot-name` | `BOT_NAME` | | The name of the bot. If it is empty or `false`, as by default, the name is not changed |
+| `--bot-photo` | `BOT_PHOTO` | | The path of a JPEG image for the bot, such as `assets/logo.jpg`. If it is empty or `false`, as by default, the photo is not changed |
+| `--setup-bot` | | | Set up the bot on Telegram, then exit: see [below](#setting-up-the-bot-on-telegram) |
+
+A mode that is not enabled has no command and no inline result. With Docker Compose, set the environment variables in `.env`.
 
 Command-line options take precedence over environment variables. Other users of the same machine can see command-line options, so prefer the variables or a file on a shared server.
+
+### Setting up the bot on Telegram
+
+Once the token is set, there is no need to use @BotFather to customize the bot:
+
+```sh
+docker compose run --rm bot --setup-bot            # With Docker Compose
+nix run github:hearot/unicodeitbot -- --setup-bot  # With Nix
+python bot.py --setup-bot                          # With Python
+```
+
+This enables the inline mode, prevents the bot from being added to groups, where it would be of no use, and updates its name and its photo, if they are set. Then it exits. Telegram remembers these settings, so run it again only after changing them. It can be run while the bot is running.
+
+With Docker, a photo other than the logo of unicodeitbot has to be made available in the container:
+
+```sh
+docker compose run --rm -v "$PWD/photo.jpg:/photo.jpg:ro" -e BOT_PHOTO=/photo.jpg bot --setup-bot
+```
 
 ## 🛠️ Development
 

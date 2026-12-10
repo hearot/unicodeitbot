@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 dependencies = [
     "python-telegram-bot>=22,<23",
     # The package on PyPI is the original project, which is out of date.
-    "unicodeit @ https://github.com/hearot/unicodeit/archive/dd5a82193e4009993077dd5fd95f66556b8b33c1.tar.gz",
+    "unicodeit @ https://github.com/hearot/unicodeit/archive/c54f989214ab4017411a9e3a622106aaac46867f.tar.gz",
 ]
 
 [project.scripts]

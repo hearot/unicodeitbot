@@ -3,6 +3,10 @@ services:
     build: .
     environment:
       BOT_TOKEN: ${BOT_TOKEN:?copy .env.example to .env and set BOT_TOKEN}
+      BOT_MODES: ${BOT_MODES:-both}
+      BOT_DEFAULT_MODE: ${BOT_DEFAULT_MODE:-full}
+      BOT_NAME: ${BOT_NAME:-}
+      BOT_PHOTO: ${BOT_PHOTO:-}
     restart: unless-stopped
     init: true
     read_only: true
